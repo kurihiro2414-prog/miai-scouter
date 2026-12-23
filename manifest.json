@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Miai Scouter (JSON Hook)",
+  "version": "0.8.0",
+  "description": "非公式。riichi.miai.moe の牌譜検討から悪手率・損失ptを記録し、検討画面で悪手の局面を振り返れます。",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://riichi.miai.moe/*"
+  ],
+  "action": {
+    "default_title": "Miai Scouter (JSON Hook)",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "report.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://riichi.miai.moe/*"
+      ],
+      "js": [
+        "main-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://riichi.miai.moe/*"
+      ],
+      "js": [
+        "loss-utils.js",
+        "panel.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the “License”); you may not use this file except in compliance with the License. You may obtain a copy of the License at https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover use of software over a computer network and provide for limited attribution for the Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an “AS IS” basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for the specific language governing rights and limitations under the License.
+The Original Code is Miai Riichi Viewer.
+The Initial Developer of the Original Code is nanomena.
+All portions of the code written by nanomena are Copyright (c) 2026 nanomena. All Rights Reserved.
+Contributor: Hiroyuki (Miai Scouter).
+Miai Scouter is derived, directly or indirectly, from Original Code provided by nanomena. It is unofficial.
+
+EXHIBIT B. Attribution Information
+
+Attribution Phrase (not exceeding 10 words): Miai Mahjong
+Attribution URL: https://riichi.miai.moe/
+
+Display of Attribution Information is not required in Larger Works which are defined in the CPAL as a work which combines Covered Code or portions thereof with code not governed by the terms of the CPAL.
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Miai Scouter (JSON Hook)</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="popup">
+    <div class="space-between">
+      <h1>Miai Scouter</h1>
+      <span class="pill pill-accent">v0.8.0</span>
+    </div>
+    <div class="muted">riichi.miai.moe JSON フック＆状況別悪手率トラッカー</div>
+
+    <div class="card">
+      <h2>保存状況</h2>
+      <dl class="kv">
+        <dt>記録対局数</dt>
+        <dd id="gamesCount">-</dd>
+        <dt>状況分析対応</dt>
+        <dd id="v6Count">-</dd>
+        <dt>全体悪手率</dt>
+        <dd id="overallBadRate">-</dd>
+        <dt>総悪手 / 不一致</dt>
+        <dd id="badMissCount">-</dd>
+        <dt>最新対局</dt>
+        <dd id="lastGameId">-</dd>
+        <dt>最新サマリー</dt>
+        <dd id="lastSummary">-</dd>
+        <dt>保存容量目安</dt>
+        <dd id="storageUsage">-</dd>
+      </dl>
+      <div id="legacyNotice" class="note-box hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="openReportBtn" class="primary">レポートを開く</button>
+        <button id="exportCsvBtn">局面CSV</button>
+        <button id="exportSitCsvBtn">状況別CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>単位照合・構造確認</h2>
+      <div class="muted">
+        検討ページ表示中に押すと、悪手サンプルと <code>situationStats</code> 抜粋を確認できます。
+      </div>
+      <div class="row" style="margin-top: 8px">
+        <button id="inspectBtn">悪手サンプル確認</button>
+        <button id="copySampleBtn" disabled>コピー</button>
+        <button id="downloadSampleBtn" disabled>JSON保存</button>
+      </div>
+      <textarea id="sampleOutput" class="sample-box hidden" readonly></textarea>
+      <div id="statusMsg" class="status-msg"></div>
+    </div>
+
+    <script src="loss-utils.js"></script>
+    <script src="popup.js"></script>
+  <footer style="padding:8px;font-size:11px;text-align:center">Copyright (c) 2026 nanomena · Miai Mahjong · <a href="https://riichi.miai.moe/" target="_blank" rel="noopener">https://riichi.miai.moe/</a><br>非公式の拡張機能です(CPAL 1.0)</footer>
+</body>
+</html>

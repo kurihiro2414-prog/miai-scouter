@@ -1,0 +1,293 @@
+<!doctype html>
+<!--
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the “License”); you may not use this file except in compliance with the License. You may obtain a copy of the License at https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover use of software over a computer network and provide for limited attribution for the Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an “AS IS” basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for the specific language governing rights and limitations under the License.
+The Original Code is Miai Riichi Viewer.
+The Initial Developer of the Original Code is nanomena.
+All portions of the code written by nanomena are Copyright (c) 2026 nanomena. All Rights Reserved.
+Contributor: Hiroyuki (Miai Scouter).
+Miai Scouter is derived, directly or indirectly, from Original Code provided by nanomena. It is unofficial.
+
+EXHIBIT B. Attribution Information
+
+Attribution Phrase (not exceeding 10 words): Miai Mahjong
+Attribution URL: https://riichi.miai.moe/
+
+Display of Attribution Information is not required in Larger Works which are defined in the CPAL as a work which combines Covered Code or portions thereof with code not governed by the terms of the CPAL.
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Miai Scouter v0.8.0 状況別・損失ptレポート</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="report">
+    <div class="space-between">
+      <div>
+        <div class="row">
+          <h1 style="margin: 0">Miai Scouter レポート</h1>
+          <span class="pill pill-accent">v0.8.0</span>
+        </div>
+        <div class="muted" style="margin-top: 4px">
+          <code>options.length &gt; 1</code> の全判断を分母に状況別悪手率・大悪手率・損失pt分布を複数戦合算します。
+        </div>
+      </div>
+      <div class="row">
+        <button id="exportCsvBtn" class="primary">局面CSV</button>
+        <button id="exportSitCsvBtn">状況別CSV</button>
+        <button id="exportGameCsvBtn">対局CSV</button>
+        <button id="exportJsonBtn">JSON保存</button>
+        <button id="importJsonBtn">JSON読込</button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="control-grid">
+        <label class="control-item">
+          <span>対局形式</span>
+          <select id="formatFilterSelect">
+            <option value="all">すべて</option>
+            <option value="east">東風のみ</option>
+            <option value="hanchan">半荘のみ</option>
+          </select>
+        </label>
+        <label class="control-item">
+          <span>評価モード</span>
+          <select id="modeFilterSelect">
+            <option value="all">すべて</option>
+          </select>
+        </label>
+        <label class="control-item">
+          <span>分布・一覧の対象</span>
+          <select id="scopeSelect">
+            <option value="bad">悪手フラグ付きのみ (bad: true)</option>
+            <option value="mismatch">不一致すべて (matched: false)</option>
+            <option value="positive">reward差 &gt; 0 すべて</option>
+          </select>
+        </label>
+        <label class="control-item">
+          <span>reward → pt 換算係数</span>
+          <select id="divisorPreset">
+            <option value="10">÷ 10</option>
+            <option value="100" selected>÷ 100（Miai公式の単位）</option>
+            <option value="1000">÷ 1000</option>
+            <option value="10000">÷ 10000</option>
+            <option value="custom">カスタム</option>
+          </select>
+        </label>
+        <label class="control-item" id="customDivisorWrap">
+          <span>カスタム係数</span>
+          <input id="customDivisorInput" type="number" min="0.001" step="any" value="100" />
+        </label>
+        <label class="control-item">
+          <span>大悪手しきい値</span>
+          <select id="majorThresholdSelect">
+            <option value="0.5">0.5 pt以上</option>
+            <option value="1" selected>1.0 pt以上</option>
+            <option value="1.5">1.5 pt以上</option>
+            <option value="2">2.0 pt以上</option>
+          </select>
+        </label>
+        <label class="control-item">
+          <span>0.1pt 丸め方式</span>
+          <select id="roundingSelect">
+            <option value="round">四捨五入</option>
+            <option value="floor">切り捨て</option>
+            <option value="ceil">切り上げ</option>
+          </select>
+        </label>
+        <label class="row" style="font-size: 12px; cursor: pointer; padding-bottom: 5px">
+          <input id="excludeZeroRounded" type="checkbox" checked />
+          <span>0.0pt丸め除外</span>
+        </label>
+        <label class="row" style="font-size: 12px; cursor: pointer; padding-bottom: 5px">
+          <input id="includeZeroBins" type="checkbox" />
+          <span>0件階級も表示</span>
+        </label>
+      </div>
+      <div class="note-box">
+        換算係数 <code>÷100</code> は Miai 公式ビューアの単位と同じです（通常は変更不要）。<code>bad: true</code> は Miai 側の判定で、損失ptのしきい値だけでは決まりません。大悪手は丸め後の損失ptで判定します。
+      </div>
+      <div id="legacyBanner" class="note-box note-info hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">対象対局 / 状況対応</div>
+          <div id="statGames" class="stat-value">0 戦</div>
+          <div id="statV6Games" class="stat-sub">状況分析対応: 0 戦</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">悪手率（分母付き）</div>
+          <div id="statBadRate" class="stat-value">-</div>
+          <div id="statBadRateSub" class="stat-sub">v0.8.0対応対局のみ</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">大悪手率 / 構成比</div>
+          <div id="statMajorRate" class="stat-value">-</div>
+          <div id="statMajorSub" class="stat-sub">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">加重平均一致度</div>
+          <div id="statAgreement" class="stat-value">-</div>
+          <div id="statMatchRateSub" class="stat-sub">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">100判断あたり損失pt</div>
+          <div id="statLossPer100" class="stat-value">-</div>
+          <div id="statLossPer100Sub" class="stat-sub">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">分布対象 / 合計・中央値</div>
+          <div id="statCount" class="stat-value">0 手</div>
+          <div id="statDistSub" class="stat-sub">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="overview" role="tab">総合・分布</button>
+      <button class="tab-btn" data-tab="situation" role="tab">状況別悪手率</button>
+      <button class="tab-btn" data-tab="events" role="tab">局面一覧</button>
+      <button class="tab-btn" data-tab="games" role="tab">対局・局ログ</button>
+    </div>
+
+    <section id="tab-overview" class="tab-panel">
+      <div class="card">
+        <div class="space-between" style="margin-bottom: 10px">
+          <h2 style="margin: 0">0.1pt 刻みの損失pt分布</h2>
+          <span class="muted" id="chartLegend">赤＝大悪手しきい値以上 / 青＝それ未満</span>
+        </div>
+        <div id="chartContainer" class="chart-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="space-between" style="margin-bottom: 10px">
+          <h2 style="margin: 0">対局推移（悪手率・一致度）</h2>
+          <span class="muted">初回取得順・左が古い / 右が新しい</span>
+        </div>
+        <div id="trendChartContainer" class="chart-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-bottom: 8px">主な状況別悪手率サマリー（抜粋）</h2>
+        <div id="quickSitContainer" class="quick-sit-grid"></div>
+      </div>
+    </section>
+
+    <section id="tab-situation" class="tab-panel hidden">
+      <div id="situationContainer"></div>
+    </section>
+
+    <section id="tab-events" class="tab-panel hidden">
+      <div class="card">
+        <div class="space-between" style="margin-bottom: 10px">
+          <h2 style="margin: 0">損失ptが大きい順の局面一覧（最大200件表示）</h2>
+          <div class="row">
+            <select id="eventSitFilter">
+              <option value="all">状況: すべて</option>
+            </select>
+            <input id="eventSearchInput" type="text" placeholder="検索 (例: リーチ, 東2局, 3m)" />
+          </div>
+        </div>
+        <div class="muted" id="eventsFilterMeta" style="margin-bottom: 6px"></div>
+        <div class="table-scroll table-tall">
+          <table>
+            <thead>
+              <tr>
+                <th>局・本場</th>
+                <th class="num">巡目</th>
+                <th>実打</th>
+                <th>最善(EV)</th>
+                <th class="num">損失pt</th>
+                <th class="num">生diff</th>
+                <th class="num">確率(実/最)</th>
+                <th>状況タグ</th>
+                <th>判定</th>
+                <th>リンク</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-games" class="tab-panel hidden">
+      <div class="card">
+        <div class="space-between" style="margin-bottom: 8px">
+          <h2 style="margin: 0">保存済み対局（チェックした対局が全集計対象）</h2>
+          <div class="row">
+            <button id="selectAllBtn">全選択</button>
+            <button id="clearSelectionBtn">全解除</button>
+            <button id="deleteSelectedBtn" class="danger">選択分を削除</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 34px"></th>
+                <th>ゲームID</th>
+                <th>形式</th>
+                <th>対局者</th>
+                <th class="num">順位/素点</th>
+                <th>取得日時</th>
+                <th class="num">判断数</th>
+                <th class="num">悪手(率)</th>
+                <th class="num">大悪手</th>
+                <th class="num">一致度</th>
+                <th class="num">損失/100手</th>
+                <th>状況</th>
+              </tr>
+            </thead>
+            <tbody id="gamesTbody"></tbody>
+          </table>
+        </div>
+        <div id="reportStatus" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="space-between" style="margin-bottom: 8px">
+          <h2 style="margin: 0">局別ログ（選択中の v0.8.0 対応対局）</h2>
+          <select id="kyokuOutcomeFilter">
+            <option value="all">局結果: すべて</option>
+            <option value="deal_in">放銃局のみ</option>
+            <option value="tsumo_win">ツモ和了</option>
+            <option value="ron_win">ロン和了</option>
+            <option value="tsumo_lost">被ツモ</option>
+            <option value="yoko">横移動</option>
+            <option value="ryukyoku">流局</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ゲームID</th>
+                <th>局・本場</th>
+                <th>親/子</th>
+                <th>結果</th>
+                <th class="num">収支</th>
+                <th class="num">開始順位</th>
+                <th class="num">判断数</th>
+                <th class="num">悪手(率)</th>
+                <th class="num">損失pt(悪手)</th>
+                <th>リーチ/副露</th>
+                <th>リンク</th>
+              </tr>
+            </thead>
+            <tbody id="kyokusTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <script src="loss-utils.js"></script>
+    <script src="report.js"></script>
+  <footer style="padding:8px;font-size:11px;text-align:center">Copyright (c) 2026 nanomena · Miai Mahjong · <a href="https://riichi.miai.moe/" target="_blank" rel="noopener">https://riichi.miai.moe/</a><br>非公式の拡張機能です(CPAL 1.0)</footer>
+</body>
+</html>
